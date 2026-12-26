@@ -1,0 +1,210 @@
+From 4dc75474b9d2793d0ff64c6d2b1884d3d87cc4d4 Mon Sep 17 00:00:00 2001
+From: Luke Wren <wren6991@gmail.com>
+Date: Mon, 27 Jul 2026 23:31:15 +0100
+Subject: [PATCH] RISC-V: Add Xh3bextm and Xh3sfx disassembly support
+
+Backport the BFD and opcode changes from the Hazard3 binutils branch
+to GDB 17.2. The Pico toolchain builds GAS separately from that branch.
+
+Source: https://github.com/Wren6991/binutils-gdb/commit/495799378ff071b2f2e5e8401e96969f0ea96eeb
+---
+ bfd/elfxx-riscv.c          | 10 +++++++
+ include/opcode/riscv-opc.h | 60 ++++++++++++++++++++++++++++++++++++++
+ include/opcode/riscv.h     |  6 ++++
+ opcodes/riscv-dis.c        | 11 +++++++
+ opcodes/riscv-opc.c        | 23 +++++++++++++++
+ 5 files changed, 110 insertions(+)
+
+diff --git a/bfd/elfxx-riscv.c b/bfd/elfxx-riscv.c
+index 91637129..53651d9b 100644
+--- a/bfd/elfxx-riscv.c
++++ b/bfd/elfxx-riscv.c
+@@ -1611,6 +1611,8 @@ static const struct riscv_supported_ext riscv_supported_vendor_x_ext[] =
+   {"xcvmac",		ISA_SPEC_CLASS_DRAFT,   1, 0, 0 },
+   {"xcvmem",		ISA_SPEC_CLASS_DRAFT,	1, 0, 0 },
+   {"xcvsimd",		ISA_SPEC_CLASS_DRAFT,	1, 0, 0 },
++  {"xh3bextm",			ISA_SPEC_CLASS_DRAFT,	1, 0, 0 },
++  {"xh3sfx",			ISA_SPEC_CLASS_DRAFT,	1, 0, 0 },
+   {"xtheadba",		ISA_SPEC_CLASS_DRAFT,	1, 0, 0 },
+   {"xtheadbb",		ISA_SPEC_CLASS_DRAFT,	1, 0, 0 },
+   {"xtheadbs",		ISA_SPEC_CLASS_DRAFT,	1, 0, 0 },
+@@ -3004,6 +3006,10 @@ riscv_multi_subset_supports (riscv_parse_subset_t *rps,
+       return riscv_subset_supports (rps, "xcvmem");
+     case INSN_CLASS_XCVSIMD:
+       return riscv_subset_supports (rps, "xcvsimd");
++    case INSN_CLASS_XH3BEXTM:
++      return riscv_subset_supports (rps, "xh3bextm");
++    case INSN_CLASS_XH3SFX:
++      return riscv_subset_supports (rps, "xh3sfx");
+     case INSN_CLASS_XTHEADBA:
+       return riscv_subset_supports (rps, "xtheadba");
+     case INSN_CLASS_XTHEADBB:
+@@ -3306,6 +3312,10 @@ riscv_multi_subset_supports_ext (riscv_parse_subset_t *rps,
+       return "xcvmem";
+     case INSN_CLASS_XCVSIMD:
+       return "xcvsimd";
++    case INSN_CLASS_XH3BEXTM:
++      return "xh3bextm";
++    case INSN_CLASS_XH3SFX:
++      return "xh3sfx";
+     case INSN_CLASS_XTHEADBA:
+       return "xtheadba";
+     case INSN_CLASS_XTHEADBB:
+diff --git a/include/opcode/riscv-opc.h b/include/opcode/riscv-opc.h
+index 1c649628..5c266b1d 100644
+--- a/include/opcode/riscv-opc.h
++++ b/include/opcode/riscv-opc.h
+@@ -3157,6 +3157,46 @@
+ #define MASK_CV_SUB_DIV2           0xfe00707f
+ #define MASK_CV_SUB_DIV4           0xfe00707f
+ #define MASK_CV_SUB_DIV8           0xfe00707f
++/* Vendor-specific (Hazard3) Xh3bextm instructions.  */
++#define MATCH_H3_BEXTM	0x0000000b
++#define MASK_H3_BEXTM	0xe200707f
++#define MATCH_H3_BEXTMI	0x0000400b
++#define MASK_H3_BEXTMI	0xe200707f
++/* Vendor-specific (Hazard3) Xh3sfx instructions.  */
++#define MATCH_H3_FUNPACKQ3_S	0x8000100b
++#define MASK_H3_FUNPACKQ3_S	0xfff0707f
++#define MATCH_H3_FUNPACKQ3_H	0x0000100b
++#define MASK_H3_FUNPACKQ3_H	0xfff0707f
++#define MATCH_H3_FUNPACKU3_S	0x8200100b
++#define MASK_H3_FUNPACKU3_S	0xfff0707f
++#define MATCH_H3_FUNPACKU3_H	0x0200100b
++#define MASK_H3_FUNPACKU3_H	0xfff0707f
++#define MATCH_H3_FCHECK2E_S	0x8400100b
++#define MASK_H3_FCHECK2E_S	0xfe00707f
++#define MATCH_H3_FCHECK2E_H	0x0400100b
++#define MASK_H3_FCHECK2E_H	0xfe00707f
++#define MATCH_H3_FPACKRQ3_S	0x8600100b
++#define MASK_H3_FPACKRQ3_S	0xfe00707f
++#define MATCH_H3_FPACKRQ3_H	0x0600100b
++#define MASK_H3_FPACKRQ3_H	0xfe00707f
++#define MATCH_H3_FEADJQ3	0x0800100b
++#define MASK_H3_FEADJQ3	0xfff0707f
++#define MATCH_H3_FEADJU3	0x0a00100b
++#define MASK_H3_FEADJU3	0xfff0707f
++#define MATCH_H3_XORSIGN	0x0c00100b
++#define MASK_H3_XORSIGN	0xfe00707f
++#define MATCH_H3_SSLA	0x5800100b
++#define MASK_H3_SSLA	0xfe00707f
++#define MATCH_H3_SSLL	0x1800100b
++#define MASK_H3_SSLL	0xfe00707f
++#define MATCH_H3_SSRA	0x5000100b
++#define MASK_H3_SSRA	0xfe00707f
++#define MATCH_H3_SSRL	0x1000100b
++#define MASK_H3_SSRL	0xfe00707f
++#define MATCH_H3_SSRASTICKY	0x5400100b
++#define MASK_H3_SSRASTICKY	0xfe00707f
++#define MATCH_H3_SSRLSTICKY	0x1400100b
++#define MASK_H3_SSRLSTICKY	0xfe00707f
+ /* Vendor-specific (T-Head) XTheadBa instructions.  */
+ #define MATCH_TH_ADDSL 0x0000100b
+ #define MASK_TH_ADDSL 0xf800707f
+@@ -4836,6 +4876,26 @@ DECLARE_INSN(cm_jalt, MATCH_CM_JALT, MASK_CM_JALT)
+ DECLARE_INSN(sctrclr, MATCH_SCTRCLR, MASK_SCTRCLR)
+ /* Smrnmi instruction */
+ DECLARE_INSN(mnret, MATCH_MNRET, MASK_MNRET)
++/* Vendor-specific (Hazard3) custom extensions.  */
++DECLARE_INSN(h3_bextm, MATCH_H3_BEXTM, MASK_H3_BEXTM)
++DECLARE_INSN(h3_bextmi, MATCH_H3_BEXTMI, MASK_H3_BEXTMI)
++DECLARE_INSN(h3_funpackq3_s, MATCH_H3_FUNPACKQ3_S, MASK_H3_FUNPACKQ3_S)
++DECLARE_INSN(h3_funpackq3_h, MATCH_H3_FUNPACKQ3_H, MASK_H3_FUNPACKQ3_H)
++DECLARE_INSN(h3_funpacku3_s, MATCH_H3_FUNPACKU3_S, MASK_H3_FUNPACKU3_S)
++DECLARE_INSN(h3_funpacku3_h, MATCH_H3_FUNPACKU3_H, MASK_H3_FUNPACKU3_H)
++DECLARE_INSN(h3_fcheck2e_s, MATCH_H3_FCHECK2E_S, MASK_H3_FCHECK2E_S)
++DECLARE_INSN(h3_fcheck2e_h, MATCH_H3_FCHECK2E_H, MASK_H3_FCHECK2E_H)
++DECLARE_INSN(h3_fpackrq3_s, MATCH_H3_FPACKRQ3_S, MASK_H3_FPACKRQ3_S)
++DECLARE_INSN(h3_fpackrq3_h, MATCH_H3_FPACKRQ3_H, MASK_H3_FPACKRQ3_H)
++DECLARE_INSN(h3_feadjq3, MATCH_H3_FEADJQ3, MASK_H3_FEADJQ3)
++DECLARE_INSN(h3_feadju3, MATCH_H3_FEADJU3, MASK_H3_FEADJU3)
++DECLARE_INSN(h3_xorsign, MATCH_H3_XORSIGN, MASK_H3_XORSIGN)
++DECLARE_INSN(h3_ssla, MATCH_H3_SSLA, MASK_H3_SSLA)
++DECLARE_INSN(h3_ssll, MATCH_H3_SSLL, MASK_H3_SSLL)
++DECLARE_INSN(h3_ssra, MATCH_H3_SSRA, MASK_H3_SSRA)
++DECLARE_INSN(h3_ssrl, MATCH_H3_SSRL, MASK_H3_SSRL)
++DECLARE_INSN(h3_ssrasticky, MATCH_H3_SSRASTICKY, MASK_H3_SSRASTICKY)
++DECLARE_INSN(h3_ssrlsticky, MATCH_H3_SSRLSTICKY, MASK_H3_SSRLSTICKY)
+ /* Vendor-specific (T-Head) XTheadBa instructions.  */
+ DECLARE_INSN(th_addsl, MATCH_TH_ADDSL, MASK_TH_ADDSL)
+ /* Vendor-specific (T-Head) XTheadBb instructions.  */
+diff --git a/include/opcode/riscv.h b/include/opcode/riscv.h
+index 858fcce6..1d8aec86 100644
+--- a/include/opcode/riscv.h
++++ b/include/opcode/riscv.h
+@@ -401,6 +401,10 @@ static inline unsigned int riscv_insn_length (insn_t insn)
+ #define OP_MASK_XSO1            0x1
+ #define OP_SH_XSO1              26
+
++/* Hazard3 Xh3bextm fields.  */
++#define OP_MASK_H3BEXTM_SIZE	0x7
++#define OP_SH_H3BEXTM_SIZE	26
++
+ /* MIPS fields.  */
+ #define OP_MASK_MIPS_IMM9		0x1ff
+ #define OP_SH_MIPS_IMM9		20
+@@ -581,6 +585,8 @@ enum riscv_insn_class
+   INSN_CLASS_XCVMAC,
+   INSN_CLASS_XCVMEM,
+   INSN_CLASS_XCVSIMD,
++  INSN_CLASS_XH3BEXTM,
++  INSN_CLASS_XH3SFX,
+   INSN_CLASS_XTHEADBA,
+   INSN_CLASS_XTHEADBB,
+   INSN_CLASS_XTHEADBS,
+diff --git a/opcodes/riscv-dis.c b/opcodes/riscv-dis.c
+index fa2d44af..7e95fb5f 100644
+--- a/opcodes/riscv-dis.c
++++ b/opcodes/riscv-dis.c
+@@ -859,6 +859,17 @@ print_insn_args (const char *oparg, insn_t l, bfd_vma pc, disassemble_info *info
+ 		    goto undefined_modifier;
+ 		}
+ 	      break;
++	    case 'h': /* Vendor-specific (Hazard3) operands.  */
++	      switch (*++oparg)
++		{
++		  case '1': /* Xh1: bit extract size, encoded as value - 1.  */
++		    print (info->stream, dis_style_immediate, "%d",
++			   (int) EXTRACT_OPERAND (H3BEXTM_SIZE, l) + 1);
++		    break;
++		  default:
++		    goto undefined_modifier;
++		}
++	      break;
+ 	    case 's': /* Vendor-specific (SiFive) operands.  */
+ 	      switch (*++oparg)
+ 		{
+diff --git a/opcodes/riscv-opc.c b/opcodes/riscv-opc.c
+index e6fe5e9a..8e04d631 100644
+--- a/opcodes/riscv-opc.c
++++ b/opcodes/riscv-opc.c
+@@ -2711,6 +2711,29 @@ const struct riscv_opcode riscv_opcodes[] =
+ {"cv.sub.div4",           0, INSN_CLASS_XCVSIMD, "d,s,t", MATCH_CV_SUB_DIV4, MASK_CV_SUB_DIV4, match_opcode, 0},
+ {"cv.sub.div8",           0, INSN_CLASS_XCVSIMD, "d,s,t", MATCH_CV_SUB_DIV8, MASK_CV_SUB_DIV8, match_opcode, 0},
+
++/* Vendor-specific (Hazard3) Xh3bextm instructions.  */
++{"h3.bextm",   32, INSN_CLASS_XH3BEXTM, "d,s,t,Xh1", MATCH_H3_BEXTM,  MASK_H3_BEXTM,  match_opcode, 0 },
++{"h3.bextmi",  32, INSN_CLASS_XH3BEXTM, "d,s,<,Xh1", MATCH_H3_BEXTMI, MASK_H3_BEXTMI, match_opcode, 0 },
++
++/* Vendor-specific (Hazard3) Xh3sfx instructions.  */
++{"h3.funpackq3.s",  32, INSN_CLASS_XH3SFX, "d,s",   MATCH_H3_FUNPACKQ3_S,  MASK_H3_FUNPACKQ3_S,  match_opcode, 0 },
++{"h3.funpackq3.h",  32, INSN_CLASS_XH3SFX, "d,s",   MATCH_H3_FUNPACKQ3_H,  MASK_H3_FUNPACKQ3_H,  match_opcode, 0 },
++{"h3.funpacku3.s",  32, INSN_CLASS_XH3SFX, "d,s",   MATCH_H3_FUNPACKU3_S,  MASK_H3_FUNPACKU3_S,  match_opcode, 0 },
++{"h3.funpacku3.h",  32, INSN_CLASS_XH3SFX, "d,s",   MATCH_H3_FUNPACKU3_H,  MASK_H3_FUNPACKU3_H,  match_opcode, 0 },
++{"h3.fcheck2e.s",  32, INSN_CLASS_XH3SFX, "d,s,t", MATCH_H3_FCHECK2E_S,  MASK_H3_FCHECK2E_S,  match_opcode, 0 },
++{"h3.fcheck2e.h",  32, INSN_CLASS_XH3SFX, "d,s,t", MATCH_H3_FCHECK2E_H,  MASK_H3_FCHECK2E_H,  match_opcode, 0 },
++{"h3.fpackrq3.s",  32, INSN_CLASS_XH3SFX, "d,s,t", MATCH_H3_FPACKRQ3_S,  MASK_H3_FPACKRQ3_S,  match_opcode, 0 },
++{"h3.fpackrq3.h",  32, INSN_CLASS_XH3SFX, "d,s,t", MATCH_H3_FPACKRQ3_H,  MASK_H3_FPACKRQ3_H,  match_opcode, 0 },
++{"h3.feadjq3",      32, INSN_CLASS_XH3SFX, "d,s",   MATCH_H3_FEADJQ3,     MASK_H3_FEADJQ3,     match_opcode, 0 },
++{"h3.feadju3",      32, INSN_CLASS_XH3SFX, "d,s",   MATCH_H3_FEADJU3,     MASK_H3_FEADJU3,     match_opcode, 0 },
++{"h3.xorsign",      32, INSN_CLASS_XH3SFX, "d,s,t", MATCH_H3_XORSIGN,     MASK_H3_XORSIGN,     match_opcode, 0 },
++{"h3.ssla",         32, INSN_CLASS_XH3SFX, "d,s,t", MATCH_H3_SSLA,        MASK_H3_SSLA,        match_opcode, 0 },
++{"h3.ssll",         32, INSN_CLASS_XH3SFX, "d,s,t", MATCH_H3_SSLL,        MASK_H3_SSLL,        match_opcode, 0 },
++{"h3.ssra",         32, INSN_CLASS_XH3SFX, "d,s,t", MATCH_H3_SSRA,        MASK_H3_SSRA,        match_opcode, 0 },
++{"h3.ssrl",         32, INSN_CLASS_XH3SFX, "d,s,t", MATCH_H3_SSRL,        MASK_H3_SSRL,        match_opcode, 0 },
++{"h3.ssrasticky",   32, INSN_CLASS_XH3SFX, "d,s,t", MATCH_H3_SSRASTICKY,  MASK_H3_SSRASTICKY,  match_opcode, 0 },
++{"h3.ssrlsticky",   32, INSN_CLASS_XH3SFX, "d,s,t", MATCH_H3_SSRLSTICKY,  MASK_H3_SSRLSTICKY,  match_opcode, 0 },
++
+ /* Vendor-specific (T-Head) XTheadBa instructions.  */
+ {"th.addsl",    0, INSN_CLASS_XTHEADBA,    "d,s,t,Xtu2@25",   MATCH_TH_ADDSL,    MASK_TH_ADDSL,    match_opcode, 0},
+
