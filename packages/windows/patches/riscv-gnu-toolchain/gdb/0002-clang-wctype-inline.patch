@@ -1,0 +1,74 @@
+From b59b1deb209bd02d90c48efd6f02b14c1b2e2cee Mon Sep 17 00:00:00 2001
+From: Benjamin DELPY <benjamin@gentilkiwi.com>
+Date: Sun, 27 Dec 2026 12:10:04 +0100
+Subject: [PATCH] gdb: restore C linkage for gnulib's wctype functions
+
+When building GDB with Clang on MinGW, calls to iswprint and
+iswxdigit in valprint.c may result in undefined references to
+rpl_iswprint and rpl_iswxdigit.
+
+When these functions are not inlined, the C++ compiler expects
+mangled symbols, while their out-of-line definitions in libgnu.a
+are compiled as C.
+
+A related linkage issue was already identified on MinGW in January
+2010 and fixed by wrapping the wctype functions in an extern "C"
+block.
+
+https://git.savannah.gnu.org/cgit/gnulib.git/commit/?id=c1a179cd48726257211e503550e1199da90c8465 / coreutils/gnulib@c1a179c
+
+Two months later, this protection was removed as part of a broader
+refactoring to avoid macro replacements in C++ mode, without
+addressing the implications for C linkage.
+
+https://git.savannah.gnu.org/cgit/gnulib.git/commit/?id=e8e40a1a575dbd0ec461e9b20cb96374b1eeb651 / coreutils/gnulib@e8e40a1
+
+At the time, these functions were still defined as static inline.
+Subsequent changes introduced out-of-line definitions in wctype-h.c,
+making consistent language linkage essential.
+
+Restore C linkage for all wctype function implementations while
+preserving gnulib's inline semantics and keeping C++ namespace
+aliases outside the extern "C" block.
+
+Ideally, this fix should be submitted directly to Gnulib so that
+GDB and other projects relying on it can benefit from the
+correction through future imports.
+---
+ gnulib/import/wctype.in.h | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/gnulib/import/wctype.in.h b/gnulib/import/wctype.in.h
+index 98cafee..993bd42 100644
+--- a/gnulib/import/wctype.in.h
++++ b/gnulib/import/wctype.in.h
+@@ -122,10 +122,14 @@ typedef unsigned int rpl_wint_t;
+ #endif
+
+
+ #if !GNULIB_defined_wctype_functions
+
++# ifdef __cplusplus
++extern "C" {
++# endif
++
+ /* FreeBSD 4.4 to 4.11 has <wctype.h> but lacks the functions.
+    Linux libc5 has <wctype.h> and the functions but they are broken.
+    mingw and MSVC have <wctype.h> and the functions but they take a wchar_t
+    as argument, not an rpl_wint_t.
+    Assume all 11 functions (all isw* except iswblank) are implemented the
+@@ -529,10 +533,14 @@ rpl_towupper (wint_t wc)
+ #   define towupper rpl_towupper
+ #  endif
+
+ # endif /* __MINGW32__ && !@GNULIBHEADERS_OVERRIDE_WINT_T@ */
+
++# ifdef __cplusplus
++}
++# endif
++
+ # define GNULIB_defined_wctype_functions 1
+ #endif
+
+ #if @REPLACE_ISWCNTRL@
+ _GL_CXXALIAS_RPL (iswalnum, int, (wint_t wc));

@@ -1,0 +1,24 @@
+From ebe6e315dcd6049e23877e379af3e768cc29e437 Mon Sep 17 00:00:00 2001
+From: Benjamin DELPY <benjamin@gentilkiwi.com>
+Date: Fri, 25 Dec 2026 18:52:39 +0100
+Subject: [PATCH] gdb: use the MinGW host support on Windows Arm64
+
+Use mingw-hdep.o on AArch64 MinGW hosts, as on x86_64 MinGW.
+---
+ gdb/configure.host | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/gdb/configure.host b/gdb/configure.host
+index fdd6519..007b3d4 100644
+--- a/gdb/configure.host
++++ b/gdb/configure.host
+@@ -179,7 +179,8 @@ x86_64-*-freebsd* | x86_64-*-kfreebsd*-gnu)
+ x86_64-*-netbsd* | x86_64-*-knetbsd*-gnu)
+ 			gdb_host=nbsd64 ;;
+ x86_64-*-openbsd*)	gdb_host=obsd64 ;;
+-x86_64-*-mingw*)        gdb_host=mingw64
++aarch64-*-mingw* | x86_64-*-mingw*)
++			gdb_host=mingw64
+ 			gdb_host_obs=mingw-hdep.o
+ 			;;
+ x86_64-*-cygwin*)	gdb_host=cygwin64 ;;
